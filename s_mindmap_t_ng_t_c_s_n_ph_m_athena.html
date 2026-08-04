@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sơ đồ Mindmap Tương Tác Sản Phẩm Athena CM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        athena: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0284c7',
+                            700: '#0369a1',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+
+        .mindmap-node {
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .mindmap-node circle, .mindmap-node rect {
+            transition: all 0.25s ease;
+        }
+
+        .mindmap-node:hover rect {
+            stroke-width: 3px;
+            filter: drop-shadow(0px 4px 12px rgba(56, 189, 248, 0.4));
+        }
+
+        .mindmap-link {
+            fill: none;
+            stroke-width: 2.2px;
+            transition: stroke 0.3s ease, stroke-width 0.3s ease;
+        }
+
+        .type-badge-green { fill: #10b981; stroke: #059669; }
+        .type-badge-red { fill: #f43f5e; stroke: #e11d48; }
+        .type-badge-yellow { fill: #f59e0b; stroke: #d97706; }
+        .type-badge-grey { fill: #64748b; stroke: #475569; }
+
+        /* Custom scrollbar for drawer */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col select-none">
+
+    <header class="bg-slate-900 border-b border-slate-800 px-5 py-3 flex flex-wrap justify-between items-center z-20 shadow-lg">
+        <div class="flex items-center gap-3">
+            <div class="bg-gradient-to-r from-sky-500 to-blue-600 text-white font-black px-3 py-1.5 rounded-lg text-lg tracking-wider shadow-md flex items-center gap-2">
+                <i class="fa-solid fa-diagram-project text-white"></i> ATHENA CM
+            </div>
+            <div>
+                <h1 class="text-base font-bold text-white leading-tight">MINDMAP TỔNG QUAN HỆ THỐNG SẢN PHẨM</h1>
+                <p class="text-xs text-slate-400">Trình duyệt Sơ đồ Tư duy & Phân loại Chính sách Giá - Hoa hồng</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+            <!-- Search Box -->
+            <div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                <input type="text" id="searchInput" oninput="handleSearch()" placeholder="Tìm nhanh sản phẩm..." class="bg-slate-800 border border-slate-700 text-xs text-white pl-8 pr-3 py-1.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 w-48 transition-all">
+            </div>
+
+            <!-- Legend Filters -->
+            <div class="flex items-center gap-1 bg-slate-800 p-1 rounded-lg border border-slate-700 text-xs">
+                <button onclick="filterType('ALL')" id="filterAll" class="px-2.5 py-1 rounded font-semibold bg-sky-600 text-white transition">Tất cả</button>
+                <button onclick="filterType('GREEN')" id="filterGreen" class="px-2.5 py-1 rounded font-medium text-emerald-400 hover:bg-slate-700 transition flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Mới
+                </button>
+                <button onclick="filterType('RED')" id="filterRed" class="px-2.5 py-1 rounded font-medium text-rose-400 hover:bg-slate-700 transition flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> Thay thế
+                </button>
+                <button onclick="filterType('YELLOW')" id="filterYellow" class="px-2.5 py-1 rounded font-medium text-amber-400 hover:bg-slate-700 transition flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> Nâng cấp
+                </button>
+            </div>
+
+            <!-- Mindmap Control Tools -->
+            <div class="flex items-center gap-1 bg-slate-800 p-1 rounded-lg border border-slate-700">
+                <button onclick="expandAll()" title="Mở rộng tất cả nhánh" class="px-2.5 py-1 text-slate-300 hover:text-white hover:bg-slate-700 rounded text-xs transition">
+                    <i class="fa-solid fa-expand mr-1"></i> Mở hết
+                </button>
+                <button onclick="collapseAll()" title="Thu gọn nhánh" class="px-2.5 py-1 text-slate-300 hover:text-white hover:bg-slate-700 rounded text-xs transition">
+                    <i class="fa-solid fa-compress mr-1"></i> Thu gọn
+                </button>
+                <button onclick="resetZoom()" title="Đưa về trung tâm" class="px-2.5 py-1 text-slate-300 hover:text-white hover:bg-slate-700 rounded text-xs transition">
+                    <i class="fa-solid fa-crosshairs mr-1"></i> Căn giữa
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 relative w-full h-full overflow-hidden bg-slate-950">
+        <!-- Visual Canvas Container -->
+        <div id="mindmapCanvas" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+        <!-- Floating Hint Overlay -->
+        <div class="absolute bottom-5 left-5 bg-slate-900/90 backdrop-blur border border-slate-800 p-3 rounded-xl shadow-xl text-xs text-slate-300 space-y-1 z-10 pointer-events-none">
+            <div class="font-bold text-sky-400 flex items-center gap-1.5">
+                <i class="fa-solid fa-hand-pointer"></i> Hướng Dẫn Thao Tác Mindmap:
+            </div>
+            <div>• <span class="text-white font-medium">Bấm vào nút tròn</span> trên các nhánh để Mở/Thu gọn.</div>
+            <div>• <span class="text-white font-medium">Bấm vào tên sản phẩm</span> để xem Chi Tiết Ghi Chú & SP Cũ.</div>
+            <div>• <span class="text-white font-medium">Kéo chuột</span> để di chuyển sơ đồ | <span class="text-white font-medium">Cuộn chuột</span> để Phóng to/Thu nhỏ.</div>
+        </div>
+
+        <!-- Side Drawer Panel for Selected Node Details -->
+        <div id="detailPanel" class="fixed top-16 right-0 bottom-0 w-80 sm:w-96 bg-slate-900/95 backdrop-blur-md border-l border-slate-800 p-6 transform translate-x-full transition-transform duration-300 ease-in-out shadow-2xl z-30 flex flex-col overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
+                <div class="flex items-center gap-2">
+                    <div id="panelBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold border">
+                        -
+                    </div>
+                    <span id="panelLevel" class="text-xs font-mono font-bold text-slate-400">CẤP -</span>
+                </div>
+                <button onclick="closePanel()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 text-lg transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="space-y-5 flex-1">
+                <div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-sky-400 mb-1" id="panelMaug">MẢNG</div>
+                    <h2 class="text-xl font-black text-white leading-snug" id="panelTitle">Tên Hạng Mục</h2>
+                </div>
+
+                <div class="bg-slate-800/80 p-3.5 rounded-xl border border-slate-700/80 space-y-2">
+                    <div class="text-xs text-slate-400 font-medium">Bộ công cụ / Nhóm Cấp 2:</div>
+                    <div class="text-sm font-bold text-slate-200" id="panelGroup">-</div>
+                </div>
+
+                <div id="oldSpContainer" class="bg-rose-950/40 border border-rose-800/50 p-4 rounded-xl space-y-1 hidden">
+                    <div class="text-xs font-bold text-rose-400 flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrow-right-arrow-left"></i> Sản Phẩm Cũ Được Thay Thế:
+                    </div>
+                    <div class="text-sm font-semibold text-rose-200" id="panelOldSp">-</div>
+                </div>
+
+                <div id="noteContainer" class="bg-slate-800/60 border border-slate-700/60 p-4 rounded-xl space-y-1">
+                    <div class="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                        <i class="fa-regular fa-lightbulb"></i> Ghi Chú / Giải Pháp Con Bổ Sung:
+                    </div>
+                    <div class="text-xs text-slate-300 leading-relaxed whitespace-pre-line" id="panelNote">Không có ghi chú thêm.</div>
+                </div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-800">
+                <button onclick="closePanel()" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-lg transition">
+                    Đóng Bảng Chi Tiết
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Exact raw data provided in Excel
+        const rawDataset = [
+            // PRODUCT MARKETING
+            { id: 1, maug: "PRODUCT MARKETING", cap: 2, group: "Bộ công cụ tiếp thị sản phẩm ra thị trường", name: "", type: "", oldSp: "", note: "" },
+            { id: 2, maug: "PRODUCT MARKETING", cap: 3, group: "Bộ công cụ tiếp thị sản phẩm ra thị trường", name: "Product Advertorial", type: "Mới", oldSp: "", note: "" },
+            { id: 3, maug: "PRODUCT MARKETING", cap: 3, group: "Bộ công cụ tiếp thị sản phẩm ra thị trường", name: "Influencer Marketing", type: "Mới", oldSp: "", note: "" },
+            { id: 4, maug: "PRODUCT MARKETING", cap: 3, group: "Bộ công cụ tiếp thị sản phẩm ra thị trường", name: "Visual Marketing", type: "Mới", oldSp: "", note: "" },
+            { id: 5, maug: "PRODUCT MARKETING", cap: 3, group: "Bộ công cụ tiếp thị sản phẩm ra thị trường", name: "Community Marketing", type: "Mới", oldSp: "", note: "" },
+            { id: 6, maug: "PRODUCT MARKETING", cap: 3, group: "Bộ công cụ tiếp thị sản phẩm ra thị trường", name: "Gamification Marketing", type: "Mới", oldSp: "", note: "" },
+
+            { id: 7, maug: "PRODUCT MARKETING", cap: 2, group: "Bộ công cụ review sản phẩm", name: "", type: "", oldSp: "", note: "" },
+            { id: 8, maug: "PRODUCT MARKETING", cap: 3, group: "Bộ công cụ review sản phẩm", name: "Webuy Booking", type: "Mới", oldSp: "", note: "" },
+            { id: 9, maug: "PRODUCT MARKETING", cap: 3, group: "Bộ công cụ review sản phẩm", name: "AI video review", type: "Mới", oldSp: "", note: "" },
+            { id: 10, maug: "PRODUCT MARKETING", cap: 3, group: "Bộ công cụ review sản phẩm", name: "Activation O2O", type: "Mới", oldSp: "", note: "" },
+            { id: 11, maug: "PRODUCT MARKETING", cap: 3, group: "Bộ công cụ review sản phẩm", name: "Creator Cruise", type: "Mới", oldSp: "", note: "" },
+
+            { id: 12, maug: "PRODUCT MARKETING", cap: 2, group: "Bộ công cụ tối ưu chuyển đổi", name: "", type: "", oldSp: "", note: "" },
+            { id: 13, maug: "PRODUCT MARKETING", cap: 3, group: "Bộ công cụ tối ưu chuyển đổi", name: "Ecom Marketing", type: "Mới", oldSp: "", note: "" },
+            { id: 14, maug: "PRODUCT MARKETING", cap: 3, group: "Bộ công cụ tối ưu chuyển đổi", name: "Sale AI Agent", type: "Mới", oldSp: "", note: "" },
+
+            // CONTENT MARKETING
+            { id: 15, maug: "CONTENT MARKETING", cap: 2, group: "Core Products", name: "", type: "", oldSp: "", note: "" },
+            { id: 16, maug: "CONTENT MARKETING", cap: 3, group: "Core Products", name: "Editorial Content", type: "Nâng cấp", oldSp: "", note: "Nâng cấp lên thành PR Star" },
+            { id: 17, maug: "CONTENT MARKETING", cap: 3, group: "Core Products", name: "Content chủ động", type: "Nâng cấp", oldSp: "", note: "" },
+            { id: 18, maug: "CONTENT MARKETING", cap: 3, group: "Core Products", name: "Social Booking", type: "Nâng cấp", oldSp: "", note: "" },
+            { id: 19, maug: "CONTENT MARKETING", cap: 3, group: "Core Products", name: "Social chủ động", type: "Mới", oldSp: "", note: "" },
+
+            { id: 20, maug: "CONTENT MARKETING", cap: 2, group: "Solutions", name: "", type: "", oldSp: "", note: "" },
+            { id: 21, maug: "CONTENT MARKETING", cap: 3, group: "Solutions", name: "Social Partnership", type: "Thay thế", oldSp: "Mảng quản trị Fanpage cũ", note: "" },
+            { id: 22, maug: "CONTENT MARKETING", cap: 4, group: "Solutions", name: "Tinystep", type: "Mới", oldSp: "", note: "Thuộc Social Partnership" },
+            { id: 23, maug: "CONTENT MARKETING", cap: 4, group: "Solutions", name: "Vietbaby fair", type: "Mới", oldSp: "", note: "Thuộc Social Partnership" },
+            { id: 24, maug: "CONTENT MARKETING", cap: 3, group: "Solutions", name: "Event Partnership", type: "Nâng cấp", oldSp: "", note: "" },
+            { id: 25, maug: "CONTENT MARKETING", cap: 3, group: "Solutions", name: "Content Partnership", type: "Nâng cấp", oldSp: "", note: "" },
+            { id: 26, maug: "CONTENT MARKETING", cap: 4, group: "Solutions", name: "HIẾU NGHĨA VÀNG SON\n- Biết ơn (500 ngày xác minh danh tính liệt sỹ) - Đề án liên quan biết ơn tri ân\n- Reality show: hnay con đưa bố mẹ đi (1 tỷ) - Vu Lan bán concept trước 15/8", type: "Thay thế", oldSp: "thay thế cho Yêu nước A80 năm ngoái", note: "Thuộc Content Partnership" },
+            { id: 27, maug: "CONTENT MARKETING", cap: 4, group: "Solutions", name: "Thương hiệu quốc gia", type: "Mới", oldSp: "", note: "Thuộc Content Partnership" },
+            { id: 28, maug: "CONTENT MARKETING", cap: 4, group: "Solutions", name: "AI BANKING", type: "Mới", oldSp: "", note: "Thuộc Content Partnership" },
+            { id: 29, maug: "CONTENT MARKETING", cap: 4, group: "Solutions", name: "Kiêu hãnh Việt Nam", type: "Mới", oldSp: "", note: "Thuộc Content Partnership" },
+            { id: 30, maug: "CONTENT MARKETING", cap: 3, group: "Solutions", name: "Engagement Campaign", type: "Nâng cấp", oldSp: "", note: "" },
+
+            { id: 31, maug: "CONTENT MARKETING", cap: 2, group: "Agency Services", name: "", type: "", oldSp: "", note: "" },
+            { id: 32, maug: "CONTENT MARKETING", cap: 3, group: "Agency Services", name: "Thiết kế hình ảnh tổng thể", type: "", oldSp: "", note: "" },
+            { id: 33, maug: "CONTENT MARKETING", cap: 3, group: "Agency Services", name: "Sản xuất tin bài/video", type: "", oldSp: "", note: "" },
+            { id: 34, maug: "CONTENT MARKETING", cap: 3, group: "Agency Services", name: "Xây dựng và quản trị Kênh", type: "", oldSp: "", note: "" },
+            { id: 35, maug: "CONTENT MARKETING", cap: 3, group: "Agency Services", name: "Social Contest", type: "", oldSp: "", note: "" }
+        ];
+
+        function buildTreeData() {
+            const root = {
+                id: 'root',
+                name: 'ATHENA CM',
+                cap: 1,
+                type: '',
+                children: [
+                    { id: 'maug_pm', name: 'PRODUCT MARKETING', cap: 1, maug: 'PRODUCT MARKETING', children: [] },
+                    { id: 'maug_cm', name: 'CONTENT MARKETING', cap: 1, maug: 'CONTENT MARKETING', children: [] }
+                ]
+            };
+
+            const pmBranch = root.children[0];
+            const cmBranch = root.children[1];
+
+            const groupsMap = new Map();
+
+            // Group level 2
+            rawDataset.forEach(item => {
+                const branch = item.maug === 'PRODUCT MARKETING' ? pmBranch : cmBranch;
+                
+                if (!groupsMap.has(item.group)) {
+                    const groupNode = {
+                        id: `group_${item.id}`,
+                        name: item.group,
+                        cap: 2,
+                        maug: item.maug,
+                        children: []
+                    };
+                    groupsMap.set(item.group, groupNode);
+                    branch.children.push(groupNode);
+                }
+
+                const groupNode = groupsMap.get(item.group);
+
+                if (item.cap === 3) {
+                    const cap3Node = {
+                        ...item,
+                        id: `node_${item.id}`,
+                        children: []
+                    };
+                    groupNode.children.push(cap3Node);
+                } else if (item.cap === 4) {
+                    // Find parent cap3 node in this group
+                    let parentCap3 = groupNode.children[groupNode.children.length - 1];
+                    if (parentCap3) {
+                        parentCap3.children.push({
+                            ...item,
+                            id: `node_${item.id}`
+                        });
+                    } else {
+                        groupNode.children.push({
+                            ...item,
+                            id: `node_${item.id}`
+                        });
+                    }
+                }
+            });
+
+            return root;
+        }
+
+        let rootData, rootNode, svg, gLink, gNode, zoomHandler;
+        let activeFilter = 'ALL';
+        let searchQuery = '';
+        let nodeIdCounter = 0;
+
+        const margin = { top: 20, right: 180, bottom: 20, left: 140 };
+        const dx = 42; // vertical node spacing
+        const dy = 260; // horizontal level spacing
+
+        window.onload = function() {
+            initMindmap();
+        };
+
+        function initMindmap() {
+            rootData = buildTreeData();
+
+            const container = d3.select("#mindmapCanvas");
+            container.selectAll("*").remove();
+
+            const width = container.node().clientWidth;
+            const height = container.node().clientHeight;
+
+            svg = container.append("svg")
+                .attr("width", width)
+                .attr("height", height)
+                .attr("viewBox", [-margin.left, -height / 2, width, height]);
+
+            zoomHandler = d3.zoom()
+                .scaleExtent([0.3, 2.5])
+                .on("zoom", (event) => {
+                    gLink.attr("transform", event.transform);
+                    gNode.attr("transform", event.transform);
+                });
+
+            svg.call(zoomHandler).on("dblclick.zoom", null);
+
+            gLink = svg.append("g").attr("class", "links");
+            gNode = svg.append("g").attr("class", "nodes");
+
+            rootNode = d3.hierarchy(rootData);
+            rootNode.x0 = 0;
+            rootNode.y0 = 0;
+
+            // Collapse to level 3 by default for tidy overview
+            if (rootNode.children) {
+                rootNode.children.forEach(maugNode => {
+                    if (maugNode.children) {
+                        maugNode.children.forEach(groupNode => {
+                            // keep level 2 expanded
+                        });
+                    }
+                });
+            }
+
+            updateMindmap(rootNode);
+            resetZoom();
+        }
+
+        function updateMindmap(source) {
+            const treeLayout = d3.tree().nodeSize([dx, dy]);
+            treeLayout(rootNode);
+
+            const nodes = rootNode.descendants();
+            const links = rootNode.links();
+
+            // Ensure every node has a unique and persistent ID
+            nodes.forEach(d => {
+                if (!d.id) {
+                    d.id = d.data.id || `node_auto_${++nodeIdCounter}`;
+                }
+            });
+
+            const duration = 300;
+
+            // --- Links ---
+            const link = gLink.selectAll("path.mindmap-link")
+                .data(links, d => d.target.id);
+
+            const linkEnter = link.enter().append("path")
+                .attr("class", "mindmap-link")
+                .attr("d", d => {
+                    const o = { x: source.x0, y: source.y0 };
+                    return d3.linkHorizontal().x(d => d.y).y(d => d.x)({ source: o, target: o });
+                })
+                .attr("stroke", d => getLinkColor(d.target));
+
+            link.merge(linkEnter).transition().duration(duration)
+                .attr("d", d3.linkHorizontal().x(d => d.y).y(d => d.x))
+                .attr("stroke", d => getLinkColor(d.target))
+                .attr("opacity", d => isNodeVisible(d.target) ? 0.8 : 0.15);
+
+            link.exit().transition().duration(duration)
+                .attr("d", d => {
+                    const o = { x: source.x, y: source.y };
+                    return d3.linkHorizontal().x(d => d.y).y(d => d.x)({ source: o, target: o });
+                })
+                .remove();
+
+            // --- Nodes ---
+            const node = gNode.selectAll("g.mindmap-node")
+                .data(nodes, d => d.id);
+
+            const nodeEnter = node.enter().append("g")
+                .attr("class", "mindmap-node")
+                .attr("transform", d => `translate(${source.y0},${source.x0})`)
+                .on("click", (event, d) => {
+                    event.stopPropagation();
+                    if (event.defaultPrevented) return;
+                    
+                    // If has children, toggle expand
+                    if (d.children || d._children) {
+                        toggleChildren(d);
+                        updateMindmap(d);
+                    }
+                    showDetails(d.data);
+                });
+
+            // Node Shape / Background Card
+            nodeEnter.append("rect")
+                .attr("rx", 8)
+                .attr("ry", 8)
+                .attr("y", -16)
+                .attr("height", 32);
+
+            // Toggle Expand Circle Button
+            nodeEnter.append("circle")
+                .attr("class", "toggle-circle")
+                .attr("r", 6)
+                .attr("cx", 0)
+                .attr("cy", 0)
+                .attr("fill", "#0284c7")
+                .attr("stroke", "#ffffff")
+                .attr("stroke-width", 1.5);
+
+            // Node Title Text
+            nodeEnter.append("text")
+                .attr("dy", "0.35em")
+                .attr("font-size", "12px")
+                .attr("font-weight", "600");
+
+            // Type Badge Text / Symbol
+            nodeEnter.append("text")
+                .attr("class", "node-type-tag")
+                .attr("dy", "0.35em")
+                .attr("font-size", "10px")
+                .attr("font-weight", "bold");
+
+            const nodeUpdate = node.merge(nodeEnter).transition().duration(duration)
+                .attr("transform", d => `translate(${d.y},${d.x})`)
+                .attr("opacity", d => isNodeVisible(d) ? 1 : 0.2);
+
+            // Update Rect card attributes
+            nodeUpdate.select("rect")
+                .attr("x", d => getNodeXOffset(d))
+                .attr("width", d => getNodeWidth(d))
+                .attr("fill", d => getNodeBgColor(d))
+                .attr("stroke", d => getNodeBorderColor(d))
+                .attr("stroke-width", d => d.data.name && searchQuery && d.data.name.toLowerCase().includes(searchQuery.toLowerCase()) ? 3 : 1.5);
+
+            // Update Circle position
+            nodeUpdate.select("circle.toggle-circle")
+                .attr("cx", d => d.children || d._children ? (d.depth === 0 ? 0 : getNodeWidth(d) + getNodeXOffset(d)) : -999)
+                .attr("fill", d => d._children ? "#0284c7" : "#64748b");
+
+            // Update Node Text
+            nodeUpdate.select("text")
+                .attr("x", d => getNodeXOffset(d) + 12)
+                .attr("fill", d => getNodeTextColor(d))
+                .text(d => truncateText(d.data.name || d.data.group || "Root", d.depth === 4 ? 26 : 32));
+
+            // Update Node Type Tag Text
+            nodeUpdate.select("text.node-type-tag")
+                .attr("x", d => getNodeXOffset(d) + getNodeWidth(d) - 30)
+                .attr("fill", d => getTypeColorHex(d.data.type))
+                .text(d => d.data.type ? d.data.type : "");
+
+            // Transition exiting nodes
+            node.exit().transition().duration(duration)
+                .attr("transform", d => `translate(${source.y},${source.x})`)
+                .remove();
+
+            // Stash positions for transitions
+            nodes.forEach(d => {
+                d.x0 = d.x;
+                d.y0 = d.y;
+            });
+        }
+
+        function toggleChildren(d) {
+            if (d.children) {
+                d._children = d.children;
+                d.children = null;
+            } else {
+                d.children = d._children;
+                d._children = null;
+            }
+        }
+
+        function getNodeXOffset(d) {
+            return 0;
+        }
+
+        function getNodeWidth(d) {
+            if (d.depth === 0) return 140;
+            if (d.depth === 1) return 200;
+            if (d.depth === 2) return 220;
+            if (d.data.type) return 240;
+            return 210;
+        }
+
+        function getNodeBgColor(d) {
+            if (d.depth === 0) return "#0284c7";
+            if (d.depth === 1) return "#1e293b";
+            if (d.depth === 2) return "#0f172a";
+            
+            const type = d.data.type;
+            if (type === "Mới") return "#064e3b";
+            if (type === "Thay thế") return "#881337";
+            if (type === "Nâng cấp") return "#78350f";
+            return "#1e293b";
+        }
+
+        function getNodeBorderColor(d) {
+            if (d.depth === 0) return "#38bdf8";
+            if (d.depth === 1) return "#0284c7";
+            if (d.depth === 2) return "#475569";
+
+            const type = d.data.type;
+            if (type === "Mới") return "#10b981";
+            if (type === "Thay thế") return "#f43f5e";
+            if (type === "Nâng cấp") return "#f59e0b";
+            return "#64748b";
+        }
+
+        function getNodeTextColor(d) {
+            if (d.depth === 0) return "#ffffff";
+            return "#f8fafc";
+        }
+
+        function getLinkColor(node) {
+            if (node.depth === 1) return "#0284c7";
+            if (node.depth === 2) return "#475569";
+            const type = node.data.type;
+            if (type === "Mới") return "#10b981";
+            if (type === "Thay thế") return "#f43f5e";
+            if (type === "Nâng cấp") return "#f59e0b";
+            return "#475569";
+        }
+
+        function getTypeColorHex(type) {
+            if (type === "Mới") return "#34d399";
+            if (type === "Thay thế") return "#fb7185";
+            if (type === "Nâng cấp") return "#fbbf24";
+            return "#94a3b8";
+        }
+
+        function truncateText(str, maxLen) {
+            if (!str) return "";
+            const cleanStr = str.replace(/\n/g, " ");
+            return cleanStr.length > maxLen ? cleanStr.substring(0, maxLen - 2) + "…" : cleanStr;
+        }
+
+        function isNodeVisible(node) {
+            if (activeFilter !== 'ALL') {
+                const type = node.data.type;
+                if (type) {
+                    if (activeFilter === 'GREEN' && type !== 'Mới') return false;
+                    if (activeFilter === 'RED' && type !== 'Thay thế') return false;
+                    if (activeFilter === 'YELLOW' && type !== 'Nâng cấp') return false;
+                }
+            }
+
+            if (searchQuery) {
+                const name = (node.data.name || node.data.group || "").toLowerCase();
+                const note = (node.data.note || "").toLowerCase();
+                const oldSp = (node.data.oldSp || "").toLowerCase();
+                const query = searchQuery.toLowerCase();
+
+                if (!name.includes(query) && !note.includes(query) && !oldSp.includes(query)) {
+                    // Check if any descendant matches search
+                    let hasMatchingChild = false;
+                    node.each(child => {
+                        const cName = (child.data.name || child.data.group || "").toLowerCase();
+                        if (cName.includes(query)) hasMatchingChild = true;
+                    });
+                    return hasMatchingChild;
+                }
+            }
+
+            return true;
+        }
+
+        function showDetails(data) {
+            if (!data.name && !data.group) return;
+
+            const panel = document.getElementById("detailPanel");
+            const panelTitle = document.getElementById("panelTitle");
+            const panelMaug = document.getElementById("panelMaug");
+            const panelLevel = document.getElementById("panelLevel");
+            const panelGroup = document.getElementById("panelGroup");
+            const panelBadge = document.getElementById("panelBadge");
+            const oldSpContainer = document.getElementById("oldSpContainer");
+            const panelOldSp = document.getElementById("panelOldSp");
+            const panelNote = document.getElementById("panelNote");
+
+            panelTitle.innerText = data.name || data.group;
+            panelMaug.innerText = data.maug || "TỔNG QUAN ATHENA CM";
+            panelLevel.innerText = data.cap ? `SẢN PHẨM CẤP ${data.cap}` : (data.depth === 1 ? "MẢNG CẤP 1" : "NHÓM CẤP 2");
+            panelGroup.innerText = data.group || "Toàn bộ mảng";
+
+            // Type Badge
+            if (data.type === "Mới") {
+                panelBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-900/60 text-emerald-300 border border-emerald-500";
+                panelBadge.innerText = "🟢 Sản phẩm Mới";
+            } else if (data.type === "Thay thế") {
+                panelBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-900/60 text-rose-300 border border-rose-500";
+                panelBadge.innerText = "🔴 Sản phẩm Thay thế";
+            } else if (data.type === "Nâng cấp") {
+                panelBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-900/60 text-amber-300 border border-amber-500";
+                panelBadge.innerText = "🟡 Sản phẩm Nâng cấp";
+            } else {
+                panelBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-400 border border-slate-600";
+                panelBadge.innerText = "Chưa phân loại";
+            }
+
+            // Old Product
+            if (data.oldSp) {
+                oldSpContainer.classList.remove("hidden");
+                panelOldSp.innerText = data.oldSp;
+            } else {
+                oldSpContainer.classList.add("hidden");
+            }
+
+            // Note
+            panelNote.innerText = data.note || "Không có ghi chú thêm.";
+
+            panel.classList.remove("translate-x-full");
+        }
+
+        function closePanel() {
+            document.getElementById("detailPanel").classList.add("translate-x-full");
+        }
+
+        function filterType(type) {
+            activeFilter = type;
+            ['filterAll', 'filterGreen', 'filterRed', 'filterYellow'].forEach(id => {
+                const btn = document.getElementById(id);
+                btn.className = "px-2.5 py-1 rounded font-medium text-slate-400 hover:bg-slate-700 transition flex items-center gap-1.5";
+            });
+
+            if (type === 'ALL') document.getElementById('filterAll').className = "px-2.5 py-1 rounded font-semibold bg-sky-600 text-white transition";
+            if (type === 'GREEN') document.getElementById('filterGreen').className = "px-2.5 py-1 rounded font-bold bg-emerald-600 text-white transition flex items-center gap-1.5";
+            if (type === 'RED') document.getElementById('filterRed').className = "px-2.5 py-1 rounded font-bold bg-rose-600 text-white transition flex items-center gap-1.5";
+            if (type === 'YELLOW') document.getElementById('filterYellow').className = "px-2.5 py-1 rounded font-bold bg-amber-600 text-white transition flex items-center gap-1.5";
+
+            updateMindmap(rootNode);
+        }
+
+        function handleSearch() {
+            searchQuery = document.getElementById('searchInput').value;
+            updateMindmap(rootNode);
+        }
+
+        function expandAll() {
+            rootNode.each(d => {
+                if (d._children) {
+                    d.children = d._children;
+                    d._children = null;
+                }
+            });
+            updateMindmap(rootNode);
+        }
+
+        function collapseAll() {
+            rootNode.children.forEach(maugNode => {
+                if (maugNode.children) {
+                    maugNode.children.forEach(groupNode => {
+                        if (groupNode.children) {
+                            groupNode._children = groupNode.children;
+                            groupNode.children = null;
+                        }
+                    });
+                }
+            });
+            updateMindmap(rootNode);
+        }
+
+        function resetZoom() {
+            const container = d3.select("#mindmapCanvas");
+            const width = container.node().clientWidth;
+            const height = container.node().clientHeight;
+
+            svg.transition().duration(500).call(
+                zoomHandler.transform,
+                d3.zoomIdentity.translate(160, height / 2).scale(0.8)
+            );
+        }
+
+        window.onresize = function() {
+            if (svg) {
+                const container = d3.select("#mindmapCanvas");
+                const width = container.node().clientWidth;
+                const height = container.node().clientHeight;
+                svg.attr("width", width).attr("height", height);
+            }
+        };
+    </script>
+</body>
+</html>

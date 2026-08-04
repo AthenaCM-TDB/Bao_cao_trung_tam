@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Nhãn Hàng Key 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fcfaf7;
+            color: #2d3748;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        .status-pill {
+            padding: 2px 10px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .bg-success-soft { background-color: #def7ec; color: #03543f; }
+        .bg-warning-soft { background-color: #fdf6b2; color: #723b13; }
+        .bg-danger-soft { background-color: #fde8e8; color: #9b1c1c; }
+        .table-container {
+            scrollbar-width: thin;
+            scrollbar-color: #e2e8f0 transparent;
+        }
+        .card-shadow {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+        }
+    </style>
+</head>
+<body>
+    <!-- Chosen Palette: Warm Professional (Beige, Soft Emerald, Deep Slate) -->
+    <!-- Application Structure Plan: 
+        1. Header & Summary Stats: Cung cấp cái nhìn tức thời về tổng doanh số và tình hình sức khỏe chung của 27 nhãn hàng.
+        2. Filter & Interaction Zone: Cho phép người dùng (Manager/Team) lọc dữ liệu theo Team đăng ký, trạng thái hoặc tìm kiếm tên nhãn.
+        3. Visual Insights: Sử dụng biểu đồ để so sánh phân bổ trạng thái và Top 10 nhãn doanh số cao nhất.
+        4. Data Table: Hiển thị chi tiết 27 nhãn hàng với thanh tiến độ trực quan, cột Team phụ trách và các cảnh báo cụ thể.
+        5. Warning Focus: Khu vực riêng biệt nhấn mạnh các nhãn hàng < 50% để nhắc nhở hành động.
+    -->
+    <!-- Visualization & Content Choices: 
+        - Dashboard Stats: Dùng để tóm tắt dữ liệu từ "Bao_Cao_Doanh_So_Nhãn_hàng_2026-08-04.pdf".
+        - Doughnut Chart (Chart.js): Hiển thị tỷ lệ hoàn thành (Xanh/Vàng/Đỏ) để thấy rõ mức độ rủi ro hệ thống.
+        - Bar Chart (Chart.js): So sánh Thực chạy vs Chỉ tiêu của Top 10 nhãn hàng lớn nhất.
+        - Dynamic Table: Sử dụng JS để render và filter dữ liệu theo thời gian thực.
+        - Thanh Progress Bar (HTML/CSS): Giúp nhận diện nhanh mức độ hoàn thành mà không cần đọc số liệu.
+        - CONFIRMATION: NO SVG graphics used. NO Mermaid JS used.
+    -->
+
+    <div class="max-w-7xl mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-800">Theo Dõi Nhãn Hàng Key 2026</h1>
+                <p class="text-slate-500">Dữ liệu cập nhật từ báo cáo ngày 04/08/2026</p>
+            </div>
+            <div class="flex items-center gap-2 text-sm font-medium text-slate-600 bg-white p-2 rounded-lg border border-slate-200">
+                <span class="w-3 h-3 bg-green-500 rounded-full"></span>
+                Hệ thống hoạt động bình thường
+            </div>
+        </header>
+
+        <!-- Stats Overview -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-2xl card-shadow border border-slate-100">
+                <p class="text-sm text-slate-500 font-medium uppercase tracking-wider mb-1">Tổng Thực Chạy</p>
+                <h3 class="text-2xl font-bold text-slate-800">43,01 Tỷ</h3>
+                <p class="text-xs text-green-600 mt-2 font-semibold">↑ 13,56 Tỷ (46.0%)</p>
+            </div>
+            <div class="bg-white p-6 rounded-2xl card-shadow border border-slate-100">
+                <p class="text-sm text-slate-500 font-medium uppercase tracking-wider mb-1">Nhãn Hoàn Thành</p>
+                <h3 class="text-2xl font-bold text-emerald-600">05 Nhãn</h3>
+                <p class="text-xs text-slate-400 mt-2">Đạt ≥ 100% chỉ tiêu</p>
+            </div>
+            <div class="bg-white p-6 rounded-2xl card-shadow border border-slate-100">
+                <p class="text-sm text-slate-500 font-medium uppercase tracking-wider mb-1">Cảnh Báo Đỏ</p>
+                <h3 class="text-2xl font-bold text-rose-600">11 Nhãn</h3>
+                <p class="text-xs text-rose-400 mt-2 font-medium">Cần bứt phá doanh số</p>
+            </div>
+            <div class="bg-white p-6 rounded-2xl card-shadow border border-slate-100">
+                <p class="text-sm text-slate-500 font-medium uppercase tracking-wider mb-1">Tổng Số Nhãn Key</p>
+                <h3 class="text-2xl font-bold text-slate-800">27 Nhãn</h3>
+                <p class="text-xs text-slate-400 mt-2">Dưới sự quản lý của Trung tâm</p>
+            </div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            <div class="bg-white p-6 rounded-2xl card-shadow border border-slate-100">
+                <h4 class="text-lg font-bold mb-4 text-slate-700 uppercase text-sm tracking-tight">Phân Bổ Trạng Thái Tiến Độ</h4>
+                <div class="chart-container">
+                    <canvas id="statusChart"></canvas>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-2xl card-shadow border border-slate-100">
+                <h4 class="text-lg font-bold mb-4 text-slate-700 uppercase text-sm tracking-tight">Top 10 Nhãn Doanh Số Cao</h4>
+                <div class="chart-container">
+                    <canvas id="revenueChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Interactive Table Section -->
+        <div class="bg-white rounded-2xl card-shadow border border-slate-100 overflow-hidden mb-8">
+            <div class="p-6 border-b border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <h4 class="text-lg font-bold text-slate-800">Danh Sách Chi Tiết & Phân Bổ Team</h4>
+                <div class="flex flex-wrap gap-3 w-full md:w-auto">
+                    <input type="text" id="searchInput" placeholder="Tìm tên nhãn hàng..." class="px-4 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-full md:w-64">
+                    <select id="teamFilter" class="px-4 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="all">Tất cả Team</option>
+                        <option value="Content booking">Content booking</option>
+                        <option value="Team Thảo">Team Thảo</option>
+                        <option value="Team Hòa">Team Hòa</option>
+                        <option value="KHCL HCM">KHCL HCM</option>
+                        <option value="Social HN">Social HN</option>
+                        <option value="Product MKT">Product MKT</option>
+                    </select>
+                </div>
+            </div>
+            <div class="overflow-x-auto table-container">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-slate-50 text-slate-600 text-xs uppercase font-semibold">
+                        <tr>
+                            <th class="px-6 py-4">Nhãn Hàng</th>
+                            <th class="px-6 py-4 text-center">Tiến Độ (%)</th>
+                            <th class="px-6 py-4 text-right">Thực Chạy</th>
+                            <th class="px-6 py-4 text-right">Chỉ Tiêu</th>
+                            <th class="px-6 py-4">Team Đăng Ký</th>
+                            <th class="px-6 py-4">Trạng Thái</th>
+                        </tr>
+                    </thead>
+                    <tbody id="brandTableBody" class="divide-y divide-slate-100 text-sm">
+                        <!-- Table rows injected by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- High Risk Warning Section -->
+        <div class="bg-rose-50 border border-rose-100 rounded-2xl p-6">
+            <h4 class="text-rose-800 font-bold text-lg mb-4 flex items-center gap-2">
+                ⚠️ Nhóm Cần Lưu Ý Đặc Biệt (Warning List)
+            </h4>
+            <div id="warningCards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Warning cards injected by JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const brandData = [
+            { name: "Sunshine Group", actual: 4.79, signed: 5.94, target: 3.5, percent: 136.9, team: "Content booking", status: "Hoàn thành" },
+            { name: "VIB", actual: 4.37, signed: 8.37, target: 7.0, percent: 62.4, team: "Content booking", status: "Tốt" },
+            { name: "Vingroup", actual: 3.19, signed: 6.3, target: 5.56, percent: 57.4, team: "Content booking", status: "Bình thường" },
+            { name: "T and T Group", actual: 3.06, signed: 3.86, target: 3.5, percent: 87.4, team: "Team Thảo", status: "Tốt" },
+            { name: "SHB", actual: 2.37, signed: 2.15, target: 3.1, percent: 76.5, team: "Team Thảo", status: "Tốt" },
+            { name: "Tập đoàn Viettel", actual: 2.32, signed: 0.334, target: 3.8, percent: 61.1, team: "Team Hòa", status: "Bình thường" },
+            { name: "Trung Nguyên Legend", actual: 2.28, signed: 0, target: 2.9, percent: 78.6, team: "Team Thảo", status: "Tốt" },
+            { name: "Unilever", actual: 2.2, signed: 2.28, target: 2.0, percent: 110.0, team: "Team c Ca", status: "Hoàn thành" },
+            { name: "XNK Đông Dương", actual: 2.0, signed: 0.027, target: 2.0, percent: 100.0, team: "Product MKT", status: "Hoàn thành" },
+            { name: "Masan Group", actual: 1.83, signed: 4.92, target: 4.9, percent: 37.3, team: "Content Booking + KHCL HCM", status: "Cảnh báo đỏ" },
+            { name: "Prudential", actual: 1.79, signed: 1.87, target: 1.0, percent: 179.0, team: "Team Hòa", status: "Hoàn thành" },
+            { name: "HDBank", actual: 1.7, signed: 0, target: 3.0, percent: 56.7, team: "KHCL HCM", status: "Bình thường" },
+            { name: "ACB", actual: 1.53, signed: 2.86, target: 2.2, percent: 69.5, team: "Content booking", status: "Tốt" },
+            { name: "Shopee", actual: 1.42, signed: 3.02, target: 2.32, percent: 61.2, team: "Content booking", status: "Bình thường" },
+            { name: "Bánh Danisa", actual: 1.37, signed: 1.36, target: 0.9, percent: 152.2, team: "Team c Ca", status: "Hoàn thành" },
+            { name: "TTM Hanoi Centre", actual: 1.1, signed: 0, target: 2.0, percent: 55.0, team: "Social HN", status: "Bình thường" },
+            { name: "BĐS Nam Long", actual: 1.06, signed: 1.83, target: 1.4, percent: 75.7, team: "KHCL HCM", status: "Tốt" },
+            { name: "Biovagen Việt Nam", actual: 0.938, signed: 0, target: 2.0, percent: 46.9, team: "Product MKT", status: "Cảnh báo đỏ" },
+            { name: "Jumbo Vape", actual: 0.909, signed: 1.61, target: 1.5, percent: 60.6, team: "Social HCM", status: "Bình thường" },
+            { name: "Nutricare", actual: 0.854, signed: 0.935, target: 1.0, percent: 85.5, team: "Team c Ca", status: "Tốt" },
+            { name: "Meiji Food VN", actual: 0.63, signed: 0.591, target: 2.5, percent: 25.2, team: "Social HN", status: "Cảnh báo đỏ" },
+            { name: "VNPT", actual: 0.592, signed: 0, target: 0.991, percent: 59.8, team: "Đang cập nhật", status: "Bình thường" },
+            { name: "Morinaga Milk", actual: 0.373, signed: 0.891, target: 1.2, percent: 31.1, team: "Social HN", status: "Cảnh báo đỏ" },
+            { name: "OFood Việt Nam", actual: 0.182, signed: 0, target: 1.0, percent: 18.2, team: "Social HN", status: "Báo động" },
+            { name: "Hoa Sen Group", actual: 0.147, signed: 1.0, target: 0.5, percent: 29.5, team: "KHCL HCM", status: "Cảnh báo đỏ" },
+            { name: "Queisser Pharma", actual: 0.024, signed: 0, target: 1.0, percent: 2.5, team: "Product MKT", status: "Báo động" },
+            { name: "Bệnh viện Hồng Ngọc", actual: 0.006, signed: 0.8, target: 0.8, percent: 0.8, team: "Product MKT", status: "Báo động" }
+        ];
+
+        let statusChart, revenueChart;
+
+        function initCharts() {
+            const statusCounts = { success: 5, average: 11, warning: 11 };
+            
+            // Status Doughnut
+            const ctxStatus = document.getElementById('statusChart').getContext('2d');
+            statusChart = new Chart(ctxStatus, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Đã đạt / Vượt (≥100%)', 'Đang chạy (50-99%)', 'Cảnh báo đỏ (<50%)'],
+                    datasets: [{
+                        data: [statusCounts.success, statusCounts.average, statusCounts.warning],
+                        backgroundColor: ['#10b981', '#fbbf24', '#f43f5e'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                    },
+                    cutout: '70%'
+                }
+            });
+
+            // Revenue Bar Chart
+            const top10 = [...brandData].sort((a, b) => b.actual - a.actual).slice(0, 10);
+            const ctxRev = document.getElementById('revenueChart').getContext('2d');
+            revenueChart = new Chart(ctxRev, {
+                type: 'bar',
+                data: {
+                    labels: top10.map(b => b.name.length > 12 ? b.name.substring(0, 12) + '..' : b.name),
+                    datasets: [
+                        {
+                            label: 'Thực Chạy (Tỷ)',
+                            data: top10.map(b => b.actual),
+                            backgroundColor: '#3b82f6',
+                            borderRadius: 4
+                        },
+                        {
+                            label: 'Chỉ Tiêu (Tỷ)',
+                            data: top10.map(b => b.target),
+                            backgroundColor: '#e2e8f0',
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, grid: { display: false } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function renderTable(data) {
+            const tbody = document.getElementById('brandTableBody');
+            tbody.innerHTML = '';
+            
+            data.forEach(item => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-slate-50 transition-colors';
+                
+                let statusClass = 'bg-warning-soft';
+                if (item.percent >= 100) statusClass = 'bg-success-soft';
+                else if (item.percent < 50) statusClass = 'bg-danger-soft';
+
+                row.innerHTML = `
+                    <td class="px-6 py-4 font-semibold text-slate-700">${item.name}</td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-24 bg-slate-100 rounded-full h-2 overflow-hidden">
+                                <div class="h-full ${item.percent >= 100 ? 'bg-emerald-500' : (item.percent < 50 ? 'bg-rose-500' : 'bg-amber-400')}" style="width: ${Math.min(item.percent, 100)}%"></div>
+                            </div>
+                            <span class="text-xs font-bold ${item.percent < 50 ? 'text-rose-600' : 'text-slate-600'}">${item.percent}%</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-right font-medium">${item.actual} Tỷ</td>
+                    <td class="px-6 py-4 text-right text-slate-500">${item.target} Tỷ</td>
+                    <td class="px-6 py-4"><span class="text-slate-600 text-xs">${item.team}</span></td>
+                    <td class="px-6 py-4">
+                        <span class="status-pill ${statusClass}">${item.status}</span>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function renderWarnings() {
+            const container = document.getElementById('warningCards');
+            const warnings = brandData.filter(b => b.percent < 50).sort((a, b) => a.percent - b.percent);
+            
+            container.innerHTML = '';
+            warnings.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'bg-white p-4 rounded-xl border border-rose-200 shadow-sm';
+                
+                let actionNote = item.signed > 0 ? 
+                    `💡 Đã ký <b>${item.signed} Tỷ</b>. Cần đẩy nhanh thực chạy.` : 
+                    "⚠️ Chưa có DS ký. Cần xúc tiến hợp đồng gấp.";
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-2">
+                        <h5 class="font-bold text-slate-800">${item.name}</h5>
+                        <span class="text-rose-600 font-bold text-sm">${item.percent}%</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-3 italic">${actionNote}</p>
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] bg-slate-100 px-2 py-1 rounded text-slate-600 uppercase font-bold">${item.team}</span>
+                        <span class="text-xs text-slate-400">Target: ${item.target}T</span>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // Filtering Logic
+        document.getElementById('searchInput').addEventListener('input', function(e) {
+            filterData();
+        });
+
+        document.getElementById('teamFilter').addEventListener('change', function(e) {
+            filterData();
+        });
+
+        function filterData() {
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const team = document.getElementById('teamFilter').value;
+            
+            const filtered = brandData.filter(item => {
+                const matchesSearch = item.name.toLowerCase().includes(search);
+                const matchesTeam = team === 'all' || item.team.includes(team);
+                return matchesSearch && matchesTeam;
+            });
+            
+            renderTable(filtered);
+        }
+
+        // Initialize
+        window.onload = () => {
+            initCharts();
+            renderTable(brandData);
+            renderWarnings();
+        };
+    </script>
+</body>
+</html>
